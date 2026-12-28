@@ -1,0 +1,22 @@
+name: Weekly image upgrade
+
+on:
+  schedule:
+    # UTC 周日 20:00 = UTC+8 周一 04:00
+    - cron: '0 20 * * 0'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy latest stable magpie base image
+        run: flyctl deploy -a "$FLY_APP" --now -y
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          FLY_APP: ${{ secrets.FLY_APP }}
