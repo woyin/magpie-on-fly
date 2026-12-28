@@ -1,0 +1,72 @@
+# magpie 在 Fly.io 的部署配置（日本 nrt）
+# 已实测通过：flyctl config validate 通过，实际部署并验证了 UI 与网关。
+#
+# 拓扑：
+#   公网 8443 (TLS) -> 容器 3425  magpie 网关（agents 调用，需要 gateway key）
+#   公网 443  (TLS) -> 容器 3430  浏览器网页 UI（需要 MAGPIE_WEB_KEY）
+#
+# UI 使用 443，可通过共享 IPv4 或 IPv6 访问。
+# 网关使用 8443；当前共享 IPv4 不支持此端口，agent 需要 IPv6。
+#
+# 用量为 1 台 shared-cpu-1x，1024 MB 内存，5 GB 数据卷。
+# magpie 启动约 120 秒后 account/quota 刷新会短时多占 ~60MB，
+# 256MB 机型实测每 ~120 秒被内核 OOM 杀掉一次（见 README「已知问题」）。
+# 迁入 SG 的插件和历史数据后，为启动和刷新尖峰预留内存。
+
+app = "magpie-example"
+primary_region = "nrt"
+
+# 常驻运行，避免冷启动增加首字延迟。
+auto_stop_machines = "off"
+auto_start_machines = false
+min_machines_running = 1
+
+[build]
+  # 自定义镜像：官方 magpie 镜像 + Tailscale（Dockerfile + entrypoint.sh）
+  # Tailscale auth key 通过 secret TS_AUTHKEY 注入，不写进仓库
+  dockerfile = "Dockerfile"
+
+[env]
+  # 网关对外的公开地址（8443），网页与日志里显示的地址取自它
+  MAGPIE_PUBLIC_URL = "https://magpie-example.fly.dev:8443"
+  # 这一项原先只设在机器上；fly deploy 会用 fly.toml 重建机器，写进配置以免丢失
+  MAGPIE_DEBUG = "1"
+
+# 容器命令：网页 UI 模式（同时在本进程内提供 3425 网关）。
+# 官方 docker run 里的 web --addr 0.0.0.0:3430 --no-open 就是这一行。
+[processes]
+  web = "web --addr 0.0.0.0:3430 --no-open"
+
+# /config 存放 providers、密钥、登录态与插件；必须持久化
+[[mounts]]
+  source = "data"
+  destination = "/config"
+  initial_size = "5gb"
+
+[[services]]
+  internal_port = 3425
+  protocol = "tcp"
+  processes = ["web"]
+
+  [[services.ports]]
+    port = 8443
+    handlers = ["tls", "http"]
+
+  # 容器内 3425 是网关，健康检查探它
+  [[services.tcp_checks]]
+    grace_period = "10s"
+    interval = "30s"
+    timeout = "5s"
+
+[[services]]
+  internal_port = 3430
+  protocol = "tcp"
+  processes = ["web"]
+
+  [[services.ports]]
+    port = 443
+    handlers = ["tls", "http"]
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "1024mb"
