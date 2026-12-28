@@ -71,8 +71,9 @@ Fly 机器天然访问不到。
 fly apps create magpie-example --org personal
 fly volumes create data --region nrt --size 1 -a magpie-example
 
-# 2. 网页登录密钥 + 免费 IP
+# 2. 网页登录密钥 + 公开地址 + 免费 IP
 fly secrets set MAGPIE_WEB_KEY=$(openssl rand -hex 16) -a magpie-example
+fly secrets set MAGPIE_PUBLIC_URL=https://magpie-example.fly.dev:8443 -a magpie-example
 fly ips allocate-v4 --shared -a magpie-example
 fly ips allocate-v6 -a magpie-example
 

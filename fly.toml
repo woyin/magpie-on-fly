@@ -27,9 +27,8 @@ min_machines_running = 1
   dockerfile = "Dockerfile"
 
 [env]
-  # 网关对外的公开地址（8443），网页与日志里显示的地址取自它
-  MAGPIE_PUBLIC_URL = "https://magpie-example.fly.dev:8443"
-  # 这一项原先只设在机器上；fly deploy 会用 fly.toml 重建机器，写进配置以免丢失
+  # 网关对外公开地址由 secret 提供，避免把真实域名写进仓库：
+  #   fly secrets set MAGPIE_PUBLIC_URL=https://your-app.fly.dev:8443 -a your-app
   MAGPIE_DEBUG = "1"
 
 # 容器命令：网页 UI 模式（同时在本进程内提供 3425 网关）。
