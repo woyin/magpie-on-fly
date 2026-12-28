@@ -155,8 +155,14 @@ fly apps destroy magpie-example                               # 彻底删除
 | Secret | 值 |
 | --- | --- |
 | `FLY_API_TOKEN` | `fly tokens create deploy -a <app> -x 8760h -n github-actions-weekly`（app 级 deploy token） |
-| `FLY_APP` | 你的 Fly app 名（用 secret 保存可避免出现在公开 workflow 与日志里） |
-| `MACHINE_ID` | 可选，仅用于让 GitHub 在日志中遮蔽 machine id |
+| `FLY_APP` | 你的 Fly app 名（用 secret 保存，避免出现在公开 workflow 与日志里） |
+
+安全设计：
+
+- Action 依赖用完整 commit SHA 固定；`persist-credentials: false`；`permissions: contents: read`；`concurrency` 防并发。
+- `flyctl deploy` 输出写入 runner 临时文件：成功只打印 `deploy ok`，失败只打印 `deploy failed; details suppressed`，
+  公开日志不出现 app 名、machine/volume ID、镜像 tag/digest 等 Fly 平台信息。
+- 仅 `schedule` + `workflow_dispatch` 触发，fork 的 PR 拿不到 secrets。
 
 注意：
 
