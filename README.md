@@ -143,6 +143,28 @@ fly deploy -a magpie-example                                  # 升级 magpie（
 fly apps destroy magpie-example                               # 彻底删除
 ```
 
+
+## 定时自动升级（可选）
+
+仓库自带 `.github/workflows/weekly-upgrade.yml`：
+
+- 触发：`cron: '0 20 * * 0'`（UTC 周日 20:00 = **UTC+8 周一 04:00**），也支持 Actions 页面 `Run workflow` 手动触发。
+- 步骤：checkout → 安装 `flyctl` → `flyctl deploy -a "$FLY_APP" --now -y`。每次都会拉取 `ghcr.io/yetone/magpie:stable` 最新构建并滚动更新（卷保留，Tailscale state 不变）。
+- 需要在 GitHub 仓库 Settings → Secrets and variables → Actions 添加：
+
+| Secret | 值 |
+| --- | --- |
+| `FLY_API_TOKEN` | `fly tokens create deploy -a <app> -x 8760h -n github-actions-weekly`（app 级 deploy token） |
+| `FLY_APP` | 你的 Fly app 名（用 secret 保存可避免出现在公开 workflow 与日志里） |
+| `MACHINE_ID` | 可选，仅用于让 GitHub 在日志中遮蔽 machine id |
+
+注意：
+
+- 公开仓库若 60 天没有任何提交活动，GitHub 会自动暂停 schedule；到 Actions 页面重新启用或提交一次即可。
+- 每次执行会重建镜像并滚动重启机器，约 2 分钟服务不可用（随后恢复）。
+- 不想用 GitHub Actions 时，也可以在本机/常开服务器用 cron 执行同一命令：
+  `cd <repo> && fly deploy -a <app> --now -y`。
+
 ## 参考
 
 - 上游：https://github.com/yetone/magpie
