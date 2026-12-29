@@ -68,4 +68,4 @@ min_machines_running = 1
 
 [[vm]]
   size = "shared-cpu-1x"
-  memory = "1024mb"
+  memory = "768mb"
